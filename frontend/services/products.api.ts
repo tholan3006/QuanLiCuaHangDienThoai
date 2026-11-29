@@ -670,6 +670,37 @@ function buildQueryString(params: ProductFilterParams): string {
   return qs ? `?${qs}` : '';
 }
 
+function normalizeApiProduct(p: ProductItem): ProductItem {
+  const skuMatch = p.mota?.match(/\[SKU:\s*([^\]]+)\]/i);
+  const extractedSku = p.sku || skuMatch?.[1]?.trim() || '';
+
+  const demoMatch =
+    INITIAL_PRODUCTS.find((d) => extractedSku && d.sku.toLowerCase() === extractedSku.toLowerCase()) ||
+    INITIAL_PRODUCTS.find(
+      (d) =>
+        d.tensanpham.toLowerCase() === p.tensanpham?.toLowerCase() &&
+        d.mausac.toLowerCase() === p.mausac?.toLowerCase(),
+    ) ||
+    INITIAL_PRODUCTS.find((d) => d.tensanpham.toLowerCase() === p.tensanpham?.toLowerCase());
+
+  const isBrokenOrExternal =
+    !p.hinhanh || p.hinhanh.includes('unsplash.com') || p.hinhanh.startsWith('http');
+
+  const resolvedImage: string =
+    (isBrokenOrExternal
+      ? demoMatch?.hinhanh
+      : p.hinhanh) || '/images/products/iphone-16-pro-max-desert.png';
+
+  return {
+    ...p,
+    sku: extractedSku || demoMatch?.sku || `IP-${p.masanpham}`,
+    hinhanh: resolvedImage,
+    hinhanhList: p.hinhanhList?.length
+      ? p.hinhanhList
+      : demoMatch?.hinhanhList || [resolvedImage],
+  };
+}
+
 export const productsApi = {
   /**
    * Lấy danh sách sản phẩm cho Nhân viên (bao gồm cả sản phẩm đã ẩn & thống kê tồn kho)
@@ -679,7 +710,13 @@ export const productsApi = {
     summary: ProductSummary;
   }> {
     try {
-      return await apiRequest(`/products/staff${buildQueryString(filter)}`);
+      const res = await apiRequest<{ data: ProductItem[]; summary: ProductSummary }>(
+        `/products/staff${buildQueryString(filter)}`,
+      );
+      return {
+        ...res,
+        data: (res.data || []).map(normalizeApiProduct),
+      };
     } catch (err) {
       if (err instanceof ApiError) throw err;
       const all = getLocalProducts();
@@ -713,7 +750,13 @@ export const productsApi = {
     data: ProductItem[];
   }> {
     try {
-      return await apiRequest(`/products${buildQueryString(filter)}`);
+      const res = await apiRequest<{ data: ProductItem[] }>(
+        `/products${buildQueryString(filter)}`,
+      );
+      return {
+        ...res,
+        data: (res.data || []).map(normalizeApiProduct),
+      };
     } catch (err) {
       if (err instanceof ApiError) throw err;
       const all = getLocalProducts();
@@ -727,7 +770,8 @@ export const productsApi = {
    */
   async getById(masanpham: number): Promise<ProductItem> {
     try {
-      return await apiRequest<ProductItem>(`/products/${masanpham}`);
+      const res = await apiRequest<ProductItem>(`/products/${masanpham}`);
+      return normalizeApiProduct(res);
     } catch (err) {
       if (err instanceof ApiError) throw err;
       const all = getLocalProducts();
