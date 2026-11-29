@@ -13,28 +13,38 @@ const {
   AlignmentType,
   ImageRun,
   BorderStyle,
+  PageBreak,
 } = require('docx');
 
-const IMG_DIR = 'C:/Users/QuangPhan/.gemini/antigravity/brain/cbcab855-adae-43cb-a3b5-4e9926a7619c/.user_uploaded/';
-const OUTPUT_PATH = 'D:/QuanLiCuaHangDienThoai/docs/report/BaoCao_ThanhVien5_QuanLyHoaDon_ThongKe_DuLieuDemo.docx';
+const IMG_DIR = path.join(__dirname, '../docs/screenshots');
+const OUTPUT_PATH = path.join(__dirname, '../docs/report/BaoCao_ThanhVien5_QuanLyHoaDon_ThongKe_DuLieuDemo.docx');
 
-function getImage(filename, width = 520, height = 260) {
+function getImage(filename, targetWidth = 500) {
   const p = path.join(IMG_DIR, filename);
   if (fs.existsSync(p)) {
+    const buf = fs.readFileSync(p);
+    let targetHeight = 234;
+    if (filename.endsWith('.png') && buf.length > 24) {
+      const w = buf.readUInt32BE(16);
+      const h = buf.readUInt32BE(20);
+      if (w > 0 && h > 0) {
+        targetHeight = Math.round(targetWidth / (w / h));
+      }
+    }
     return new ImageRun({
-      data: fs.readFileSync(p),
-      transformation: { width, height },
+      data: buf,
+      transformation: { width: targetWidth, height: targetHeight },
     });
   }
   return new TextRun({ text: `[Hình ảnh: ${filename}]`, italics: true, color: '888888' });
 }
 
-function createImageBlock(filename, caption, width = 520, height = 260) {
+function createImageBlock(filename, caption, targetWidth = 500) {
   return [
     new Paragraph({
       alignment: AlignmentType.CENTER,
       spacing: { before: 180, after: 60 },
-      children: [getImage(filename, width, height)],
+      children: [getImage(filename, targetWidth)],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
@@ -74,9 +84,10 @@ function bullet(text, boldPrefix = '') {
   });
 }
 
-function h1(text) {
+function h1(text, pageBreakBefore = false) {
   return new Paragraph({
     heading: HeadingLevel.HEADING_1,
+    pageBreakBefore,
     spacing: { before: 400, after: 140 },
     children: [
       new TextRun({
@@ -151,14 +162,13 @@ function createTable(headers, rows, colWidths = []) {
     tableRows.push(
       new TableRow({
         children: row.map((cellText, i) => {
+          const lines = String(cellText).split('\n');
           const cellOptions = {
-            children: [
-              new Paragraph({
-                alignment: i === 0 ? AlignmentType.CENTER : AlignmentType.LEFT,
-                spacing: { before: 70, after: 70 },
-                children: [new TextRun({ text: String(cellText), size: 20, color: '1E293B' })],
-              }),
-            ],
+            children: lines.map(line => new Paragraph({
+              alignment: i === 0 ? AlignmentType.CENTER : AlignmentType.LEFT,
+              spacing: { before: 40, after: 40 },
+              children: [new TextRun({ text: line, size: 20, color: '1E293B' })],
+            })),
             shading: { fill: isEven ? 'F8FAFC' : 'FFFFFF' },
           };
           if (colWidths[i]) {
@@ -296,7 +306,7 @@ const bodyChildren = [
   bullet('Khởi tạo dữ liệu mẫu cho toàn bộ 6 bảng CSDL qua prisma/seed.ts và database_script.sql; chuẩn bị 15 sản phẩm iPhone thực tế; 3 nhóm tài khoản phân quyền (ADMIN, STAFF, CUSTOMER); thiết lập sẵn 4 trường hợp nghiệp vụ đơn hàng đối chiếu tồn kho.', '3. Dữ liệu mẫu (Demo Data):'),
   bullet('Xây dựng cơ chế tương tác thời gian thực (Real-time BroadcastChannel <10ms) giữa Khách hàng và Nhân viên (Staff); xây dựng tài liệu hướng dẫn cài đặt, triển khai, hướng dẫn sử dụng kèm ảnh minh họa và tập tin readme.txt nộp bài.', '4. Triển khai & Kiểm thử:'),
 
-  h1('CHƯƠNG 1: XÂY DỰNG DỮ LIỆU DEMO VÀ 4 TRƯỜNG HỢP NGHIỆP VỤ CỐT LÕI'),
+  h1('CHƯƠNG 1: XÂY DỰNG DỮ LIỆU DEMO VÀ 4 TRƯỜNG HỢP NGHIỆP VỤ CỐT LÕI', true),
   h2('1.1. Khởi tạo Cơ sở Dữ liệu & Dữ liệu Mẫu 6 Bảng'),
   p('Để phục vụ kiểm thử và chấm điểm ngay khi khởi động hệ thống, cơ sở dữ liệu đã được nạp dữ liệu demo chuẩn mực qua hai kênh: mã nguồn khởi tạo tự động prisma/seed.ts và kịch bản nộp bài database_script.sql. Dữ liệu bao gồm đầy đủ 6 thực thể quan hệ: TAI_KHOAN, DANH_MUC, SAN_PHAM, TON_KHO, DON_HANG, CHI_TIET_DON_HANG và HOA_DON.'),
 
@@ -380,7 +390,7 @@ const bodyChildren = [
     [15, 8, 14, 25, 20, 18]
   ),
 
-  h1('CHƯƠNG 2: THIẾT KẾ VÀ XÂY DỰNG CHỨC NĂNG BACKEND & FRONTEND'),
+  h1('CHƯƠNG 2: THIẾT KẾ VÀ XÂY DỰNG CHỨC NĂNG BACKEND & FRONTEND', true),
   h2('2.1. Thiết kế Module Hóa Đơn & Báo Cáo Backend (NestJS + Prisma)'),
   p('Backend được phân tách độc lập thành hai module chuyên trách: InvoicesModule và ReportsModule. Đảm bảo toàn bộ thao tác duyệt đơn, trừ kho và lập hóa đơn phải nằm trong cùng một Prisma Interactive Transaction:'),
   bullet('Giao dịch nguyên tử (Atomic Transaction): Nhận transaction client $tx từ orders.service để tạo bản ghi HOA_DON ngay khi đơn hàng chuyển sang APPROVED. Nếu có lỗi, toàn bộ thao tác trừ kho và tạo hóa đơn sẽ tự động rollback.', '1. Lập hóa đơn:'),
@@ -430,7 +440,7 @@ const bodyChildren = [
   bullet('Tự động nhảy Tab đơn hàng: Khi Staff duyệt đơn (#CHO_XAC_NHAN -> #DA_XAC_NHAN), màn hình đơn của khách hàng tự động nhảy sang mục "Đã duyệt" và hiển thị trạng thái đang chuẩn bị hàng. Khi Staff bàn giao ĐVVC, đơn tự động nhảy sang mục "Đang giao đến bạn" kèm nút "Xác nhận đã nhận hàng".', 'Chuyển tab tự động:'),
   bullet('Cơ chế Silent Background Sync: Nạp dữ liệu ngầm không sử dụng màn hình chờ quay tròn, giữ nguyên vị trí cuộn trang, giúp website hoạt động mượt mà tuyệt đối không khựng hay delay.', 'Zero-Flicker:'),
 
-  h1('CHƯƠNG 3: PHƯƠNG ÁN CÀI ĐẶT VÀ TRIỂN KHAI HỆ THỐNG'),
+  h1('CHƯƠNG 3: PHƯƠNG ÁN CÀI ĐẶT VÀ TRIỂN KHAI HỆ THỐNG', true),
   h2('3.1. Yêu cầu Môi trường Tiên quyết'),
   bullet('Node.js: Phiên bản 18.x trở lên (đã kiểm thử tương thích tốt nhất trên Node.js v20.x và v24.x LTS).', '-'),
   bullet('PostgreSQL: Phiên bản 14 trở lên (khuyến nghị PostgreSQL 16).', '-'),
@@ -458,34 +468,33 @@ const bodyChildren = [
   bullet('Khởi chạy máy chủ Frontend: npm run dev', '4.'),
   bullet('Truy cập hệ thống tại trình duyệt: http://localhost:3000', '5.'),
 
-  h1('CHƯƠNG 4: HƯỚNG DẪN SỬ DỤNG PHẦN MỀM KÈM HÌNH ẢNH MINH HỌA TỪNG BƯỚC'),
+  h1('CHƯƠNG 4: HƯỚNG DẪN SỬ DỤNG PHẦN MỀM KÈM HÌNH ẢNH MINH HỌA TỪNG BƯỚC', true),
   p('Dưới đây là tài liệu hướng dẫn vận hành chi tiết các quy trình nghiệp vụ cốt lõi của hệ thống kèm hình ảnh chụp giao diện thực tế:'),
 
   h2('Quy trình 1: Đăng nhập Hệ thống và Phân quyền Người dùng'),
   p('Người dùng nhấn vào biểu tượng tài khoản trên thanh điều hướng để mở hộp thoại Đăng Nhập. Nhập tài khoản nhân viên (nhanvien1) hoặc quản trị (admin) với mật khẩu 123456. Hệ thống tự động nhận diện vai trò, hiển thị huy hiệu chức danh và điều hướng vào đúng phân hệ:'),
-  ...createImageBlock('media_1795870200696_1bd52547.png', 'Hình 1: Hộp thoại Đăng Nhập Hệ Thống chuẩn hóa, kiểm tra định dạng tài khoản'),
+  ...createImageBlock('hinh1_dang_nhap.png', 'Hình 1: Hộp thoại Đăng Nhập Hệ Thống chuẩn hóa, kiểm tra định dạng tài khoản & phân quyền vai trò'),
 
   h2('Quy trình 2: Quản lý Sản phẩm & Cập nhật Tồn kho Độc lập'),
   p('Nhân viên bán hàng truy cập mục Quản lý sản phẩm (/staff/products) để theo dõi danh mục máy, màu sắc chuẩn, mã SKU và số lượng tồn kho. Tại đây nhân viên có thể cập nhật số lượng tồn kho độc lập mà không bắt buộc phải sửa đổi giá bán:'),
-  ...createImageBlock('media_1795869832619_267b73ad.png', 'Hình 2: Thanh điều hướng Cổng Nhân Viên (Staff Portal) với đầy đủ 4 phân hệ'),
-  ...createImageBlock('media_1795869928411_38741cb2.png', 'Hình 3: Danh sách sản phẩm iPhone với màu sắc, mã SKU và giá bán niêm yết'),
-  ...createImageBlock('media_1795870729225_4a9a59a9.png', 'Hình 4: Hộp thoại cập nhật số lượng tồn kho độc lập, không bắt buộc sửa giá'),
+  ...createImageBlock('hinh2_quan_ly_san_pham.png', 'Hình 2: Cổng Quản lý Sản phẩm iPhone với đầy đủ mã màu chuẩn, SKU và giá niêm yết'),
+  ...createImageBlock('hinh3_cap_nhat_ton_kho.png', 'Hình 3: Hộp thoại Cập nhật số lượng tồn kho độc lập, không bắt buộc sửa đổi giá bán'),
 
   h2('Quy trình 3: Duyệt Đơn hàng và Đồng bộ Thời Gian Thực sang Khách hàng'),
   p('Khi nhân viên nhấn nút "Duyệt đơn & Trừ kho" tại /staff/orders, đơn hàng chuyển sang trạng thái ĐÃ DUYỆT. Ngay lập tức, tại màn hình của khách hàng (/my-orders), đơn hàng tự động chuyển sang tab "Đã duyệt" với ghi chú "Đang chuẩn bị hàng & đợi bàn giao cho ĐVVC". Tiếp tục khi nhân viên nhấn "Bàn giao ĐVVC", đơn hàng khách tự động chuyển sang "Đang giao đến bạn" kèm nút "Xác nhận đã nhận hàng":'),
-  ...createImageBlock('media_1795871399827_3e5d6e1f.png', 'Hình 5: Danh sách đơn hàng đã duyệt tại Cổng Quản Lý Đơn Hàng của Nhân viên'),
-  ...createImageBlock('media_1795935608894_d77f3776.png', 'Hình 6: Màn hình đơn hàng của Khách hàng với 6 tab phân loại cập nhật thời gian thực'),
+  ...createImageBlock('hinh4_duyet_don_hang.png', 'Hình 4: Danh sách đơn hàng tại Cổng Quản Lý Đơn Hàng Staff với thao tác duyệt đơn & bàn giao ĐVVC'),
+  ...createImageBlock('hinh5_don_hang_khach_hang.png', 'Hình 5: Lịch sử đơn hàng của Khách hàng với các tab trạng thái tự động cập nhật thời gian thực'),
 
   h2('Quy trình 4: Tra cứu, Lọc và In Hóa đơn Khổ A4'),
   p('Nhân viên truy cập mục "Hóa đơn bán hàng" (/staff/invoices). Tại đây nhân viên có thể tìm kiếm hóa đơn theo tên khách hàng, mã HĐ hoặc lọc theo ngày. Nhấn nút "In A4" để mở hộp thoại in chứng từ chuyên nghiệp:'),
-  ...createImageBlock('media_1795871606232_dc631099.png', 'Hình 7: Màn hình Quản lý Hóa đơn Bán hàng với 4 thẻ KPI và bộ lọc đa tiêu chí'),
-  ...createImageBlock('media_1795871682495_49b66594.png', 'Hình 8: Mẫu hóa đơn bán hàng chuẩn khổ A4 sắc nét tích hợp react-to-print'),
+  ...createImageBlock('hinh6_quan_ly_hoa_don.png', 'Hình 6: Màn hình Quản lý Hóa đơn Bán hàng với 4 thẻ KPI tài chính và bộ lọc đa tiêu chí'),
+  ...createImageBlock('hinh7_in_hoa_don_a4.png', 'Hình 7: Mẫu hóa đơn bán hàng chuẩn khổ A4 sắc nét tích hợp react-to-print'),
 
   h2('Quy trình 5: Khai thác Dashboard Thống kê Kinh doanh và Doanh thu'),
   p('Truy cập mục "Thống kê bán hàng" (/staff/dashboard) để xem báo cáo doanh thu bán ròng (đã tự động loại trừ các hóa đơn VOID), theo dõi biểu đồ đường biến động theo ngày, cơ cấu đơn hàng và danh sách Top 5 sản phẩm bán chạy nhất:'),
-  ...createImageBlock('media_1795871928408_cf603f60.jpg', 'Hình 9: Dashboard Báo cáo Thống kê Doanh thu và Phân tích Kinh doanh (Chart.js)'),
+  ...createImageBlock('hinh8_dashboard_thong_ke.png', 'Hình 8: Dashboard Báo cáo Thống kê Doanh thu và Phân tích Kinh doanh (Chart.js)'),
 
-  h1('CHƯƠNG 5: ĐÁNH GIÁ ƯU ĐIỂM, NHƯỢC ĐIỂM VÀ HƯỚNG PHÁT TRIỂN MỞ RỘNG'),
+  h1('CHƯƠNG 5: ĐÁNH GIÁ ƯU ĐIỂM, NHƯỢC ĐIỂM VÀ HƯỚNG PHÁT TRIỂN MỞ RỘNG', true),
   h2('5.1. Đánh giá Ưu điểm Nổi bật'),
   bullet('Toàn vẹn và chính xác về tài chính: Cơ chế trừ kho khi duyệt, hoàn kho khi hủy và tự động chuyển hóa đơn sang VOID giúp số liệu kế toán luôn khớp với thực tế.', '1. Bảo toàn dữ liệu:'),
   bullet('Đồng bộ thời gian thực mượt mà: Ứng dụng BroadcastChannel API cho phép tương tác giữa 2 tab nhân viên và khách hàng dưới 10ms, không cần reload, không bị giật lag màn hình.', '2. Real-time UX:'),
@@ -501,7 +510,7 @@ const bodyChildren = [
   bullet('Ứng dụng AI dự báo tồn kho: Phân tích tốc độ bán ra của từng phiên bản màu/dung lượng để tự động cảnh báo số lượng cần nhập kho trước mùa cao điểm.', '2. AI Demand Forecasting:'),
   bullet('Mở rộng tính năng xuất báo cáo: Hỗ trợ kết xuất dữ liệu thống kê ra file Excel (.xlsx) đa bảng tính và file PDF báo cáo tài chính định kỳ.', '3. Báo cáo đa định dạng:'),
 
-  h1('CHƯƠNG 6: KẾT QUẢ KIỂM THỬ HỆ THỐNG (TEST CASES CHI TIẾT)'),
+  h1('CHƯƠNG 6: KẾT QUẢ KIỂM THỬ HỆ THỐNG (TEST CASES CHI TIẾT)', true),
   p('Bảng tổng hợp kết quả kiểm thử chức năng cho phân hệ Hóa đơn, Thống kê và Dữ liệu mẫu (8/8 ca kiểm thử ĐẠT 100%):'),
   createTable(
     ['Mã TC', 'Tên ca kiểm thử', 'Điều kiện tiên quyết', 'Các bước thực hiện', 'Kết quả mong đợi', 'Kết quả thực tế'],
@@ -518,7 +527,7 @@ const bodyChildren = [
     [8, 18, 18, 18, 26, 12]
   ),
 
-  h1('PHỤ LỤC: NỘI DUNG TẬP TIN README.TXT NỘP BÀI CỦA GIẢNG VIÊN'),
+  h1('PHỤ LỤC: NỘI DUNG TẬP TIN README.TXT NỘP BÀI CỦA GIẢNG VIÊN', true),
   p('Dưới đây là toàn bộ nội dung tập tin readme.txt được đính kèm ở thư mục gốc của dự án theo đúng quy định nộp bài của giảng viên:'),
   p([
     new TextRun({
