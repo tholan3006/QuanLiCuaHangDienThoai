@@ -22,8 +22,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
-import React, { useEffect, useState } from 'react';
-import { OrderItem, ordersApi } from '../../../services/orders.api';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  OrderItem,
+  ordersApi,
+  ORDERS_BROADCAST_CHANNEL,
+  ORDERS_SYNC_EVENT,
+} from '../../../services/orders.api';
 
 export default function StaffOrdersPage() {
   const [orders, setOrders] = useState<OrderItem[]>([]);
@@ -34,21 +39,62 @@ export default function StaffOrdersPage() {
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [alertMsg, setAlertMsg] = useState<{ text: string; isError?: boolean } | null>(null);
 
-  const fetchOrders = async () => {
-    setLoading(true);
-    try {
-      const data = await ordersApi.getAllForStaff(filterStatus);
-      setOrders(data);
-    } catch (err: any) {
-      console.error('Lỗi tải danh sách đơn hàng:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const fetchOrders = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const data = await ordersApi.getAllForStaff(filterStatus);
+        setOrders(data);
+      } catch (err: any) {
+        console.error('Lỗi tải danh sách đơn hàng:', err);
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [filterStatus],
+  );
 
+  // ĐỒNG BỘ THỜI GIAN THỰC (REAL-TIME SYNC QUA BROADCAST CHANNEL & STORAGE)
   useEffect(() => {
-    fetchOrders();
-  }, [filterStatus]);
+    fetchOrders(false);
+
+    // 1. BroadcastChannel nhận tín hiệu tức thời từ các tab khác (< 10ms)
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        bc = new BroadcastChannel(ORDERS_BROADCAST_CHANNEL);
+        bc.onmessage = (event) => {
+          if (event.data?.type === 'ORDERS_CHANGED') {
+            fetchOrders(true);
+          }
+        };
+      } catch {}
+    }
+
+    // 2. Custom event trong cùng tab
+    const handleSync = () => fetchOrders(true);
+    window.addEventListener(ORDERS_SYNC_EVENT, handleSync);
+
+    // 3. Storage event
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'iphone_demo_orders_v2' || !e.key) {
+        fetchOrders(true);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+
+    // 4. Polling nhẹ 800ms
+    const timer = setInterval(() => {
+      fetchOrders(true);
+    }, 800);
+
+    return () => {
+      if (bc) bc.close();
+      window.removeEventListener(ORDERS_SYNC_EVENT, handleSync);
+      window.removeEventListener('storage', handleStorage);
+      clearInterval(timer);
+    };
+  }, [fetchOrders]);
 
   const handleApprove = async (id: number) => {
     if (!confirm(`Bạn có chắc chắn muốn duyệt đơn hàng #${id}? Số lượng tồn kho sẽ tự động giảm đi.`)) {
@@ -59,7 +105,7 @@ export default function StaffOrdersPage() {
     try {
       const res = await ordersApi.approveOrder(id);
       setAlertMsg({ text: res.message });
-      await fetchOrders();
+      await fetchOrders(true);
       if (selectedOrder?.madonhang === id) {
         const updated = await ordersApi.getById(id);
         setSelectedOrder(updated);
@@ -80,7 +126,7 @@ export default function StaffOrdersPage() {
     try {
       const res = await ordersApi.shipOrder(id);
       setAlertMsg({ text: res.message });
-      await fetchOrders();
+      await fetchOrders(true);
       if (selectedOrder?.madonhang === id) {
         const updated = await ordersApi.getById(id);
         setSelectedOrder(updated);
@@ -101,7 +147,7 @@ export default function StaffOrdersPage() {
     try {
       const res = await ordersApi.cancel(id, reason);
       setAlertMsg({ text: res.message });
-      await fetchOrders();
+      await fetchOrders(true);
       if (selectedOrder?.madonhang === id) {
         const updated = await ordersApi.getById(id);
         setSelectedOrder(updated);
@@ -191,7 +237,7 @@ export default function StaffOrdersPage() {
         </div>
 
         <button
-          onClick={fetchOrders}
+          onClick={() => fetchOrders(false)}
           disabled={loading}
           className="inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 transition-all self-start sm:self-auto"
         >
