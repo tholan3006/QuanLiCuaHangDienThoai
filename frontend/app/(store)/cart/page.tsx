@@ -165,6 +165,15 @@ export default function StoreCartPage() {
       openCustomerAuthModal(lang === 'VI' ? 'Vui lòng đăng nhập để tiến hành đặt hàng!' : 'Please sign in to proceed with order!');
       return;
     }
+    if (customer.role === 'ADMIN' || customer.role === 'NHAN_VIEN') {
+      addToast(
+        lang === 'VI'
+          ? 'Tài khoản Quản trị / Nhân viên chỉ dùng để quản trị hệ thống, không thể đặt hàng trên Storefront!'
+          : 'Staff / Admin accounts cannot purchase items on Storefront!',
+        false,
+      );
+      return;
+    }
     if (typeof window !== 'undefined') {
       sessionStorage.setItem('selected_checkout_ids', JSON.stringify(selectedIds));
     }

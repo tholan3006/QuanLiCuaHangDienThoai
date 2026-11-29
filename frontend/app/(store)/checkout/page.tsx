@@ -152,6 +152,16 @@ export default function StoreCheckoutPage() {
       return;
     }
 
+    if (customer.role === 'ADMIN' || customer.role === 'NHAN_VIEN') {
+      addToast(
+        lang === 'VI'
+          ? 'Tài khoản Quản trị / Nhân viên chỉ dùng để quản trị hệ thống, không thể đặt hàng trên Storefront!'
+          : 'Staff / Admin accounts cannot purchase items on Storefront!',
+        false,
+      );
+      return;
+    }
+
     // RÀNG BUỘC 2: Kiểm tra giỏ hàng
     if (items.length === 0) {
       addToast(lang === 'VI' ? 'Giỏ hàng của bạn đang trống!' : 'Your cart is empty!', false);

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Card, Col, DatePicker, Row, Select, Space, Typography } from 'antd';
 import { ReloadOutlined, FilterOutlined } from '@ant-design/icons';
 import {
@@ -18,6 +18,7 @@ import { SummaryCards } from '../../../components/staff/dashboard/SummaryCards';
 import { RevenueChart } from '../../../components/staff/dashboard/RevenueChart';
 import { TopProductsChart } from '../../../components/staff/dashboard/TopProductsChart';
 import { OrderStatusChart } from '../../../components/staff/dashboard/OrderStatusChart';
+import { ORDERS_BROADCAST_CHANNEL, ORDERS_SYNC_EVENT } from '../../../services/orders.api';
 
 const { Title, Paragraph } = Typography;
 const { RangePicker } = DatePicker;
@@ -34,8 +35,8 @@ export default function StaffDashboardPage() {
     endDate: '2026-11-30',
   });
 
-  const loadAllReports = async (params: ReportFilterParams = dateRange) => {
-    setLoading(true);
+  const loadAllReports = useCallback(async (params: ReportFilterParams = dateRange, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [sumRes, trendRes, topRes, psRes] = await Promise.all([
         fetchDashboardSummary(params),
@@ -51,13 +52,37 @@ export default function StaffDashboardPage() {
     } catch (err) {
       console.error('Lỗi khi tải báo cáo thống kê:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, [dateRange]);
 
   useEffect(() => {
-    loadAllReports(dateRange);
-  }, []);
+    loadAllReports(dateRange, false);
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        bc = new BroadcastChannel(ORDERS_BROADCAST_CHANNEL);
+        bc.onmessage = () => loadAllReports(dateRange, true);
+      } catch {}
+    }
+
+    const handleSync = () => loadAllReports(dateRange, true);
+    window.addEventListener(ORDERS_SYNC_EVENT, handleSync);
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'iphone_demo_orders_v2' || e.key === 'iphone_demo_invoices_v2') {
+        loadAllReports(dateRange, true);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+
+    return () => {
+      if (bc) bc.close();
+      window.removeEventListener(ORDERS_SYNC_EVENT, handleSync);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [dateRange, loadAllReports]);
 
   const handleDateChange = (dates: any, dateStrings: [string, string]) => {
     const params: ReportFilterParams = {

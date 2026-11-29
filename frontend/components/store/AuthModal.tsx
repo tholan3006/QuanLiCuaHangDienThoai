@@ -80,14 +80,12 @@ export default function AuthModal({
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
-    // Ràng buộc số điện thoại: Phải đủ đúng 10 chữ số, không chứa chữ hay ký tự đặc biệt
-    const phoneClean = (regForm.sdt || '').trim();
-    const phoneRegex = /^[0-9]{10}$/;
-    if (!phoneRegex.test(phoneClean)) {
+
+    if (!identifier.trim() || !matkhau) {
       setError(
         lang === 'VI'
-          ? 'Số điện thoại không hợp lệ! Vui lòng nhập đúng 10 chữ số (không được chứa chữ cái hoặc ký tự đặc biệt).'
-          : 'Invalid phone number! Must be exactly 10 numeric digits without letters or special characters.',
+          ? 'Vui lòng nhập tên đăng nhập và mật khẩu!'
+          : 'Please enter username and password!',
       );
       return;
     }
@@ -170,7 +168,7 @@ export default function AuthModal({
           </div>
           <div className="min-w-0">
             <h3 className="font-extrabold text-slate-900 dark:text-slate-100 text-lg leading-tight">
-              {title || (tab === 'login' ? (lang === 'VI' ? 'Tài Khoản Khách Hàng' : 'Customer Account') : (lang === 'VI' ? 'Tạo Tài Khoản Mới' : 'Create New Account'))}
+              {title || (tab === 'login' ? (lang === 'VI' ? 'Đăng Nhập Hệ Thống' : 'System Sign In') : (lang === 'VI' ? 'Tạo Tài Khoản Mới' : 'Create New Account'))}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-normal">
               {customMessage || description || (lang === 'VI' ? 'Đăng nhập để trải nghiệm mua sắm & đặt hàng iPhone chính hãng.' : 'Sign in to experience genuine iPhone shopping & fast delivery.')}
@@ -185,6 +183,7 @@ export default function AuthModal({
             onClick={() => {
               setTab('login');
               setError(null);
+              setSuccessMsg(null);
             }}
             className={`flex-1 flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition-all ${
               tab === 'login'
@@ -200,6 +199,7 @@ export default function AuthModal({
             onClick={() => {
               setTab('register');
               setError(null);
+              setSuccessMsg(null);
             }}
             className={`flex-1 flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition-all ${
               tab === 'register'
@@ -239,7 +239,10 @@ export default function AuthModal({
                   <input
                     type="text"
                     value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
+                    onChange={(e) => {
+                      setIdentifier(e.target.value);
+                      if (error) setError(null);
+                    }}
                     required
                     placeholder={lang === 'VI' ? 'khachhang1 hoặc email@gmail.com' : 'khachhang1 or email@gmail.com'}
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-700 pl-9 pr-3.5 py-2.5 text-xs focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600 transition-all text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-800"
@@ -250,13 +253,16 @@ export default function AuthModal({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  {lang === 'VI' ? 'Mật khẩu (mặc định: 123456)' : 'Password (default: 123456)'}
+                  {lang === 'VI' ? 'Mật khẩu' : 'Password'}
                 </label>
                 <div className="relative">
                   <input
                     type="password"
                     value={matkhau}
-                    onChange={(e) => setMatkhau(e.target.value)}
+                    onChange={(e) => {
+                      setMatkhau(e.target.value);
+                      if (error) setError(null);
+                    }}
                     required
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-700 pl-9 pr-3.5 py-2.5 text-xs focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600 transition-all text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-800"
                   />
@@ -284,7 +290,10 @@ export default function AuthModal({
               <input
                 type="text"
                 value={regForm.hoten}
-                onChange={(e) => setRegForm({ ...regForm, hoten: e.target.value })}
+                onChange={(e) => {
+                  setRegForm({ ...regForm, hoten: e.target.value });
+                  if (error) setError(null);
+                }}
                 required
                 placeholder="VD: Nguyễn Văn Nam"
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600 text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-800"
@@ -299,7 +308,10 @@ export default function AuthModal({
                 <input
                   type="text"
                   value={regForm.tendangnhap}
-                  onChange={(e) => setRegForm({ ...regForm, tendangnhap: e.target.value })}
+                  onChange={(e) => {
+                    setRegForm({ ...regForm, tendangnhap: e.target.value });
+                    if (error) setError(null);
+                  }}
                   required
                   placeholder="VD: vannam2024"
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600 text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-800"
@@ -313,7 +325,10 @@ export default function AuthModal({
                 <input
                   type="email"
                   value={regForm.email}
-                  onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
+                  onChange={(e) => {
+                    setRegForm({ ...regForm, email: e.target.value });
+                    if (error) setError(null);
+                  }}
                   required
                   placeholder="VD: nam@gmail.com"
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600 text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-800"
@@ -329,7 +344,10 @@ export default function AuthModal({
                 <input
                   type="password"
                   value={regForm.matkhau}
-                  onChange={(e) => setRegForm({ ...regForm, matkhau: e.target.value })}
+                  onChange={(e) => {
+                    setRegForm({ ...regForm, matkhau: e.target.value });
+                    if (error) setError(null);
+                  }}
                   required
                   placeholder={lang === 'VI' ? 'Ít nhất 6 ký tự' : 'At least 6 chars'}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600 text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-800"
@@ -343,7 +361,10 @@ export default function AuthModal({
                 <input
                   type="password"
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (error) setError(null);
+                  }}
                   required
                   placeholder={lang === 'VI' ? 'Khớp với mật khẩu trên' : 'Repeat password'}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600 text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-800"
@@ -360,7 +381,10 @@ export default function AuthModal({
                   <input
                     type="tel"
                     value={regForm.sdt}
-                    onChange={(e) => setRegForm({ ...regForm, sdt: e.target.value })}
+                    onChange={(e) => {
+                      setRegForm({ ...regForm, sdt: e.target.value });
+                      if (error) setError(null);
+                    }}
                     required
                     placeholder="VD: 0912345678"
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-700 pl-8 pr-3 py-2 text-xs focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600 text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-800"

@@ -16,11 +16,16 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import StoreToast, { ToastMessage } from '../../../components/store/StoreToast';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { authApi, CustomerProfile, openCustomerAuthModal } from '../../../services/auth.api';
-import { OrderItem, ordersApi } from '../../../services/orders.api';
+import {
+  OrderItem,
+  ordersApi,
+  ORDERS_BROADCAST_CHANNEL,
+  ORDERS_SYNC_EVENT,
+} from '../../../services/orders.api';
 
 export default function MyOrdersPage() {
   const { t, lang } = useLanguage();
@@ -33,29 +38,80 @@ export default function MyOrdersPage() {
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  const prevOrdersRef = useRef<OrderItem[]>([]);
+
   const addToast = (message: string, isSuccess: boolean) => {
     const id = Date.now().toString();
     setToasts((prev) => [...prev, { id, message, type: isSuccess ? 'success' : 'warning' }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4000);
+    }, 4500);
   };
 
   const removeToast = (id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  const fetchMyOrders = async () => {
-    setLoading(true);
-    try {
-      const data = await ordersApi.getMyOrders();
-      setOrders(data);
-    } catch (err: any) {
-      console.warn('Lỗi tải danh sách đơn hàng:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Tải danh sách đơn hàng (silent = true khi đồng bộ ngầm để giao diện mượt mà, không bị chớp hay lag)
+  const fetchMyOrders = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const data = await ordersApi.getMyOrders();
+
+        // So sánh trạng thái đơn hàng cũ và mới để kích hoạt hiệu ứng chuyển tab tự động theo thời gian thực
+        const prev = prevOrdersRef.current;
+        if (prev.length > 0) {
+          for (const newO of data) {
+            const oldO = prev.find((o) => o.madonhang === newO.madonhang);
+            if (oldO && oldO.trangthai !== newO.trangthai) {
+              // 1. Khi Staff bấm duyệt: Chuyển sang mục "Đã duyệt" ngay lập tức
+              if (oldO.trangthai === 'CHO_XAC_NHAN' && newO.trangthai === 'DA_XAC_NHAN') {
+                setActiveTab('DA_XAC_NHAN');
+                addToast(
+                  lang === 'VI'
+                    ? `Đơn hàng #${newO.madonhang} đã được nhân viên duyệt thành công! Hiện đang chuẩn bị và đợi bàn giao cho đơn vị vận chuyển.`
+                    : `Order #${newO.madonhang} has been approved! Waiting for carrier handover.`,
+                  true,
+                );
+              }
+              // 2. Khi Staff bàn giao ĐVVC: Chuyển sang mục "Đang giao đến bạn" ngay lập tức
+              else if (
+                (oldO.trangthai === 'DA_XAC_NHAN' || oldO.trangthai === 'CHO_XAC_NHAN') &&
+                newO.trangthai === 'DANG_GIAO'
+              ) {
+                setActiveTab('DANG_GIAO');
+                addToast(
+                  lang === 'VI'
+                    ? `Đơn hàng #${newO.madonhang} đã được bàn giao cho đơn vị vận chuyển và đang trên đường giao đến bạn!`
+                    : `Order #${newO.madonhang} has been handed over to carrier and is out for delivery!`,
+                  true,
+                );
+              }
+              // 3. Khi hoàn tất
+              else if (newO.trangthai === 'HOAN_THANH') {
+                setActiveTab('HOAN_THANH');
+                addToast(
+                  lang === 'VI'
+                    ? `Đơn hàng #${newO.madonhang} đã hoàn thành thành công!`
+                    : `Order #${newO.madonhang} completed successfully!`,
+                  true,
+                );
+              }
+            }
+          }
+        }
+
+        prevOrdersRef.current = data;
+        setOrders(data);
+      } catch (err: any) {
+        console.warn('Lỗi tải danh sách đơn hàng:', err);
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [lang],
+  );
 
   useEffect(() => {
     setMounted(true);
@@ -69,13 +125,52 @@ export default function MyOrdersPage() {
     return () => window.removeEventListener('auth-change', handleAuth);
   }, []);
 
+  // LẮNG NGHE ĐỒNG BỘ THỜI GIAN THỰC (REAL-TIME SYNC QUA BROADCAST CHANNEL & STORAGE EVENT)
   useEffect(() => {
-    if (mounted && customer) {
-      fetchMyOrders();
-    } else if (mounted && !customer) {
-      setLoading(false);
+    if (!mounted || !customer) {
+      if (mounted && !customer) setLoading(false);
+      return;
     }
-  }, [mounted, customer]);
+
+    fetchMyOrders(false);
+
+    // 1. Kết nối qua BroadcastChannel (thời gian thực giữa các tab khác nhau, độ trễ < 10ms)
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        bc = new BroadcastChannel(ORDERS_BROADCAST_CHANNEL);
+        bc.onmessage = (event) => {
+          if (event.data?.type === 'ORDERS_CHANGED') {
+            fetchMyOrders(true);
+          }
+        };
+      } catch {}
+    }
+
+    // 2. Lắng nghe CustomEvent nội bộ
+    const handleOrdersUpdated = () => fetchMyOrders(true);
+    window.addEventListener(ORDERS_SYNC_EVENT, handleOrdersUpdated);
+
+    // 3. Lắng nghe StorageEvent (khi tab khác cập nhật localStorage)
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'iphone_demo_orders_v2' || !e.key) {
+        fetchMyOrders(true);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+
+    // 4. Polling chu kỳ 800ms với silent=true để tối ưu trải nghiệm mượt mà, không giật lag
+    const pollTimer = setInterval(() => {
+      fetchMyOrders(true);
+    }, 800);
+
+    return () => {
+      if (bc) bc.close();
+      window.removeEventListener(ORDERS_SYNC_EVENT, handleOrdersUpdated);
+      window.removeEventListener('storage', handleStorage);
+      clearInterval(pollTimer);
+    };
+  }, [mounted, customer, fetchMyOrders]);
 
   // Khách bấm "Xác nhận đã nhận hàng"
   const handleConfirmReceived = async (orderId: number) => {
@@ -148,6 +243,7 @@ export default function MyOrdersPage() {
   });
 
   const pendingCount = orders.filter((o) => o.trangthai === 'CHO_XAC_NHAN').length;
+  const confirmedCount = orders.filter((o) => o.trangthai === 'DA_XAC_NHAN').length;
   const shippingCount = orders.filter((o) => o.trangthai === 'DANG_GIAO').length;
   const completedCount = orders.filter((o) => o.trangthai === 'HOAN_THANH').length;
   const cancelledCount = orders.filter((o) => o.trangthai === 'DA_HUY').length;
@@ -214,7 +310,7 @@ export default function MyOrdersPage() {
         </div>
 
         <button
-          onClick={fetchMyOrders}
+          onClick={() => fetchMyOrders(false)}
           disabled={loading}
           className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all self-start sm:self-auto shadow-sm"
         >
@@ -228,6 +324,7 @@ export default function MyOrdersPage() {
         {[
           { key: 'ALL', label: lang === 'VI' ? 'Tất cả' : 'All', count: orders.length },
           { key: 'CHO_XAC_NHAN', label: lang === 'VI' ? 'Chờ duyệt' : 'Pending', count: pendingCount },
+          { key: 'DA_XAC_NHAN', label: lang === 'VI' ? 'Đã duyệt' : 'Confirmed', count: confirmedCount },
           { key: 'DANG_GIAO', label: lang === 'VI' ? 'Đang giao đến bạn' : 'Shipping', count: shippingCount },
           { key: 'HOAN_THANH', label: lang === 'VI' ? 'Hoàn thành' : 'Completed', count: completedCount },
           { key: 'DA_HUY', label: lang === 'VI' ? 'Đã hủy' : 'Cancelled', count: cancelledCount },
@@ -370,17 +467,40 @@ export default function MyOrdersPage() {
                       </div>
                     </div>
 
+                    {/* THÔNG BÁO KHI ĐƠN ĐÃ DUYỆT - ĐANG ĐỢI BÀN GIAO ĐVVC */}
+                    {order.trangthai === 'DA_XAC_NHAN' && (
+                      <div className="inline-flex items-center gap-2 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 px-3.5 py-2 text-xs font-bold text-sky-700 dark:text-sky-300">
+                        <span className="relative flex h-2 w-2">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                          <span className="relative inline-flex rounded-full h-2 w-2 bg-sky-500"></span>
+                        </span>
+                        <span>{lang === 'VI' ? 'Đã duyệt • Đang đợi bàn giao cho đơn vị vận chuyển' : 'Approved • Waiting for carrier handover'}</span>
+                      </div>
+                    )}
+
                     {/* NÚT XÁC NHẬN ĐÃ NHẬN HÀNG: HIỆN KHI ĐƠN ĐANG GIAO ĐẾN BẠN */}
                     {isShipping && (
-                      <button
-                        type="button"
-                        onClick={() => handleConfirmReceived(order.madonhang)}
-                        disabled={isOperating}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-600/30 transition-all disabled:opacity-50"
-                      >
-                        <CheckCircle2 className="h-4 w-4" />
-                        <span>{isOperating ? (lang === 'VI' ? 'Đang xác nhận...' : 'Processing...') : (lang === 'VI' ? 'Xác nhận đã nhận hàng' : 'Confirm Receipt')}</span>
-                      </button>
+                      <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2">
+                        <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                          {lang === 'VI' ? 'Đang trên đường giao đến bạn' : 'On the way to you'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleConfirmReceived(order.madonhang)}
+                          disabled={isOperating}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-600/30 transition-all disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                          <span>{isOperating ? (lang === 'VI' ? 'Đang xác nhận...' : 'Processing...') : (lang === 'VI' ? 'Xác nhận đã nhận hàng' : 'Confirm Receipt')}</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {order.trangthai === 'HOAN_THANH' && (
+                      <div className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        <span>{lang === 'VI' ? 'Đơn hàng hoàn tất' : 'Order Completed'}</span>
+                      </div>
                     )}
                   </div>
                 </div>

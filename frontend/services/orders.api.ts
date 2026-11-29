@@ -54,6 +54,29 @@ export interface OrderItem {
 }
 
 const STORAGE_ORDERS_KEY = 'iphone_demo_orders_v2';
+export const ORDERS_SYNC_EVENT = 'istore_orders_updated';
+export const ORDERS_BROADCAST_CHANNEL = 'istore_orders_channel';
+
+/**
+ * Phát tín hiệu đồng bộ đơn hàng tức thời cho toàn bộ các tab và cửa sổ đang mở
+ */
+export function emitOrdersChanged(payload?: any) {
+  if (typeof window !== 'undefined') {
+    // 1. Phát event trong cùng tab hiện tại
+    window.dispatchEvent(new CustomEvent(ORDERS_SYNC_EVENT, { detail: payload }));
+
+    // 2. Phát BroadcastChannel tức thời sang các tab khác của trình duyệt (thời gian thực < 10ms)
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        const bc = new BroadcastChannel(ORDERS_BROADCAST_CHANNEL);
+        bc.postMessage({ type: 'ORDERS_CHANGED', payload, timestamp: Date.now() });
+        bc.close();
+      } catch (e) {
+        // Fallback
+      }
+    }
+  }
+}
 
 // 3 đơn hàng mẫu chuẩn để chấm điểm ngay khi vừa mở trang
 const INITIAL_DEMO_ORDERS: OrderItem[] = [
@@ -201,6 +224,7 @@ export function getLocalOrders(): OrderItem[] {
 function saveLocalOrders(orders: OrderItem[]) {
   if (typeof window !== 'undefined') {
     localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(orders));
+    emitOrdersChanged({ ordersCount: orders.length });
   }
 }
 
@@ -236,6 +260,7 @@ export const ordersApi = {
           }),
         },
       );
+      emitOrdersChanged();
       return res;
     } catch (err) {
       if (err instanceof ApiError) throw err;

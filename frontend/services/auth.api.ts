@@ -124,7 +124,19 @@ function getAllStoredUsers(): CustomerProfile[] {
     return DEMO_USERS;
   }
   try {
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      localStorage.setItem(STORAGE_ALL_USERS_KEY, JSON.stringify(DEMO_USERS));
+      return DEMO_USERS;
+    }
+    // Đảm bảo các tài khoản cốt lõi như admin, nhanvien1, nhanvien2 luôn luôn có mặt
+    const merged = [...parsed];
+    for (const demoUser of DEMO_USERS) {
+      if (!merged.some((u: CustomerProfile) => u.tendangnhap.toLowerCase() === demoUser.tendangnhap.toLowerCase())) {
+        merged.push(demoUser);
+      }
+    }
+    return merged;
   } catch {
     return DEMO_USERS;
   }
