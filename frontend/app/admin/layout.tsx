@@ -106,6 +106,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const menuItems = [
     {
+      key: '/admin',
+      icon: <SettingOutlined />,
+      label: <Link href="/admin">Tổng quan Admin Portal</Link>,
+    },
+    {
       key: '/admin/users',
       icon: <TeamOutlined />,
       label: <Link href="/admin/users">Quản lý Tài Khoản & Phân Quyền</Link>,
@@ -128,7 +133,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         width={260}
       >
         <div className="h-16 flex items-center justify-between border-b border-slate-800 px-4">
-          <Link href="/admin/users" className="flex items-center gap-2 no-underline text-white">
+          <Link href="/admin" className="flex items-center gap-2 no-underline text-white">
             <span className="bg-purple-600 text-white px-2 py-0.5 rounded font-black text-base shadow"></span>
             {!collapsed && (
               <div>
