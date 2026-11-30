@@ -176,7 +176,7 @@ export default function StaffOrdersPage() {
   const completedCount = orders.filter((o) => o.trangthai === 'HOAN_THANH').length;
   const revenue = orders
     .filter((o) => o.trangthai === 'HOAN_THANH' || o.trangthai === 'DA_XAC_NHAN')
-    .reduce((sum, o) => sum + o.tongtien, 0);
+    .reduce((sum, o) => sum + Number(o.tongtien), 0);
 
   const renderStatusBadge = (status: string) => {
     switch (status) {
