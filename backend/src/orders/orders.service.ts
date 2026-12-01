@@ -172,6 +172,9 @@ export class OrdersService {
           tongtien,
           phuongthucthanhtoan: dto.phuongthucthanhtoan ?? 'COD',
           trangthai: PENDING,
+          hotennguoinhan: dto.hotennguoinhan?.trim() || customer.hoten,
+          sdtnguoinhan: dto.sdtnguoinhan?.trim() || customer.sdt,
+          diachigiaohang: dto.diachigiaohang?.trim() || customer.diachi,
           CHI_TIET_DON_HANG: { create: details },
         },
         include: ORDER_INCLUDE,
@@ -222,6 +225,55 @@ export class OrdersService {
 
       return tx.dON_HANG.findUnique({ where: { madonhang }, include: ORDER_INCLUDE });
     });
+  }
+
+  async shipOrder(user: AuthUser, madonhang: number, carrier = 'Giao Hàng Tiết Kiệm (GHTK)') {
+    this.assertStaff(user);
+
+    const order = await this.prisma.dON_HANG.findUnique({ where: { madonhang } });
+    if (!order) throw new NotFoundException(`Không tìm thấy đơn hàng #${madonhang}`);
+    if (order.trangthai !== APPROVED) {
+      throw new ConflictException(`Đơn hàng #${madonhang} không ở trạng thái đã duyệt`);
+    }
+
+    const claimed = await this.prisma.dON_HANG.updateMany({
+      where: { madonhang, trangthai: APPROVED },
+      data: { trangthai: 'DANG_GIAO' },
+    });
+    if (claimed.count === 0) {
+      throw new ConflictException(`Đơn hàng #${madonhang} vừa được người khác xử lý, vui lòng tải lại trang`);
+    }
+
+    const carrierName = carrier?.trim() || 'Giao Hàng Tiết Kiệm (GHTK)';
+    return {
+      success: true,
+      message: `Đã bàn giao đơn hàng #${madonhang} cho ${carrierName}. Đơn đang được giao đến khách.`,
+    };
+  }
+
+  async completeOrder(user: AuthUser, madonhang: number) {
+    const customer = await this.getCustomer(user);
+    const order = await this.prisma.dON_HANG.findUnique({ where: { madonhang } });
+    if (!order) throw new NotFoundException(`Không tìm thấy đơn hàng #${madonhang}`);
+    if (order.makhachhang !== customer.makhachhang) {
+      throw new ForbiddenException('Bạn chỉ được xác nhận đã nhận đơn hàng của chính mình');
+    }
+    if (order.trangthai !== 'DANG_GIAO') {
+      throw new ConflictException(`Đơn hàng #${madonhang} chưa ở trạng thái đang giao`);
+    }
+
+    const claimed = await this.prisma.dON_HANG.updateMany({
+      where: { madonhang, makhachhang: customer.makhachhang, trangthai: 'DANG_GIAO' },
+      data: { trangthai: 'HOAN_THANH' },
+    });
+    if (claimed.count === 0) {
+      throw new ConflictException(`Đơn hàng #${madonhang} vừa được xử lý, vui lòng tải lại trang`);
+    }
+
+    return {
+      success: true,
+      message: `Bạn đã xác nhận nhận hàng thành công cho đơn #${madonhang}. Đơn hàng đã hoàn thành.`,
+    };
   }
 
   // ---------------------------------------------------------------------------

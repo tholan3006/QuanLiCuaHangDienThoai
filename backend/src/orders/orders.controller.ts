@@ -44,6 +44,22 @@ export class OrdersController {
     return this.ordersService.approveOrder(user, id);
   }
 
+  @Patch(':id/ship')
+  @ApiOperation({ summary: 'Bàn giao đơn đã duyệt cho đơn vị vận chuyển' })
+  ship(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body('carrier') carrier?: string,
+  ) {
+    return this.ordersService.shipOrder(user, id, carrier);
+  }
+
+  @Patch(':id/complete')
+  @ApiOperation({ summary: 'Khách xác nhận đã nhận hàng' })
+  complete(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
+    return this.ordersService.completeOrder(user, id);
+  }
+
   @Patch(':id/cancel')
   @ApiOperation({ summary: 'Hủy đơn: đơn đã duyệt thì hoàn kho + hóa đơn VOID' })
   cancel(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {

@@ -182,6 +182,9 @@ model DON_HANG {
   tongtien            Decimal   @db.Decimal(15, 2)
   phuongthucthanhtoan String    @default("COD") @db.VarChar(50) // COD | CHUYEN_KHOAN
   trangthai           String    @default("CHO_XAC_NHAN") @db.VarChar(30) // CHO_XAC_NHAN | DA_XAC_NHAN | DANG_GIAO | HOAN_THANH | DA_HUY
+  hotennguoinhan      String?   @db.VarChar(150)
+  sdtnguoinhan        String?   @db.VarChar(20)
+  diachigiaohang      String?   @db.Text
 
   KHACH_HANG        KHACH_HANG          @relation(fields: [makhachhang], references: [makhachhang], onDelete: Restrict, onUpdate: Cascade)
   NHAN_VIEN         NHAN_VIEN?          @relation(fields: [manhanvien], references: [manhanvien], onDelete: SetNull, onUpdate: Cascade)

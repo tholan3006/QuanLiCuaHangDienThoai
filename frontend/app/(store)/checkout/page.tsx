@@ -20,6 +20,35 @@ import { ordersApi } from '../../../services/orders.api';
 import { productsApi } from '../../../services/products.api';
 import { CartSyncWarning, useCartStore } from '../../../stores/cart.store';
 
+const vietQrTlv = (tag: string, value: string) => `${tag}${value.length.toString().padStart(2, '0')}${value}`;
+
+const buildVietQrPayload = (amount: number, orderId: number, phone: string) => {
+  const merchantAccountInfo =
+    vietQrTlv('00', 'A000000727') +
+    vietQrTlv('01', vietQrTlv('00', '970422') + vietQrTlv('01', '090123456789')) +
+    vietQrTlv('02', 'QRIBFTTA');
+  const additionalData = vietQrTlv('08', `DH${orderId} ${phone}`);
+  const payload = [
+    vietQrTlv('00', '01'),
+    vietQrTlv('01', '12'),
+    vietQrTlv('38', merchantAccountInfo),
+    vietQrTlv('53', '704'),
+    vietQrTlv('54', String(amount)),
+    vietQrTlv('58', 'VN'),
+    vietQrTlv('59', 'ISTORE VIETNAM'),
+    vietQrTlv('62', additionalData),
+    '6304',
+  ].join('');
+  let crc = 0xffff;
+  for (const byte of new TextEncoder().encode(payload)) {
+    crc ^= byte << 8;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1;
+    }
+  }
+  return `${payload}${(crc & 0xffff).toString(16).toUpperCase().padStart(4, '0')}`;
+};
+
 export default function StoreCheckoutPage() {
   const { t, lang } = useLanguage();
   const router = useRouter();
@@ -39,6 +68,8 @@ export default function StoreCheckoutPage() {
   const [syncWarnings, setSyncWarnings] = useState<CartSyncWarning[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState<any | null>(null);
+  const [paymentQr, setPaymentQr] = useState('');
+  const [paymentQrError, setPaymentQrError] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
@@ -46,6 +77,43 @@ export default function StoreCheckoutPage() {
   const syncWithLatestProducts = useCartStore((state) => state.syncWithLatestProducts);
   const removeFromCart = useCartStore((state) => state.removeFromCart);
   const clearCart = useCartStore((state) => state.clearCart);
+
+  useEffect(() => {
+    if (!orderSuccess || paymentMethod !== 'CHUYEN_KHOAN') {
+      setPaymentQr('');
+      setPaymentQrError(false);
+      return;
+    }
+
+    let isCurrent = true;
+    const amount = Number(orderSuccess.tongtien);
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      setPaymentQrError(true);
+      return;
+    }
+
+    setPaymentQr('');
+    setPaymentQrError(false);
+    import('qrcode')
+      .then(({ default: QRCode }) =>
+        QRCode.toDataURL(buildVietQrPayload(amount, Number(orderSuccess.madonhang), sdt), {
+          errorCorrectionLevel: 'M',
+          margin: 2,
+          width: 240,
+        }),
+      )
+      .then((dataUrl) => {
+        if (isCurrent) setPaymentQr(dataUrl);
+      })
+      .catch((error) => {
+        console.error('Không thể tạo mã QR thanh toán:', error);
+        if (isCurrent) setPaymentQrError(true);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [orderSuccess, paymentMethod, sdt]);
 
   useEffect(() => {
     try {
@@ -294,6 +362,26 @@ export default function StoreCheckoutPage() {
                 {lang === 'VI' ? 'Quý khách vui lòng chuyển khoản với cú pháp:' : 'Please transfer with description:'}{' '}
                 <strong>DH{orderSuccess.madonhang} {sdt}</strong>
               </p>
+              <div className="flex flex-col items-center gap-2 rounded-xl border border-sky-200 dark:border-sky-800 bg-white p-4 text-center dark:bg-slate-800">
+                {paymentQr ? (
+                  <img
+                    src={paymentQr}
+                    alt={lang === 'VI' ? 'Mã QR chuyển khoản VietQR' : 'VietQR bank transfer code'}
+                    className="h-60 w-60"
+                  />
+                ) : paymentQrError ? (
+                  <p className="text-rose-600 dark:text-rose-400">
+                    {lang === 'VI' ? 'Không tạo được mã QR. Vui lòng chuyển khoản theo thông tin bên dưới.' : 'Unable to generate the QR code. Please use the bank details below.'}
+                  </p>
+                ) : (
+                  <p className="text-slate-500 dark:text-slate-400">
+                    {lang === 'VI' ? 'Đang tạo mã QR...' : 'Generating QR code...'}
+                  </p>
+                )}
+                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                  {lang === 'VI' ? 'Tài khoản minh họa, chỉ dùng cho demo — không chuyển tiền thật.' : 'Demo account for presentation only — do not send real money.'}
+                </p>
+              </div>
               <div className="bg-white dark:bg-slate-800 p-3.5 rounded-xl border border-sky-200 dark:border-sky-800 space-y-1 font-mono text-[11px] text-slate-800 dark:text-slate-200">
                 <div>Ngân hàng: <strong>MB BANK (Ngân hàng Quân Đội)</strong></div>
                 <div>Số tài khoản: <strong>090123456789</strong></div>
@@ -626,8 +714,8 @@ export default function StoreCheckoutPage() {
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                       {lang === 'VI'
-                        ? 'Quét mã QR tự động điền số tiền và nội dung chuyển khoản.'
-                        : 'Scan VietQR code with pre-filled amount and order syntax.'}
+                        ? 'Sau khi đặt hàng, mã QR sẽ hiện để chuyển đúng số tiền và nội dung.'
+                        : 'After placing the order, a QR code will appear with the amount and transfer note.'}
                     </p>
                   </div>
                 </label>

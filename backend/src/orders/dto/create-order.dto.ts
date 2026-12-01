@@ -1,6 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, Min, ValidateNested } from 'class-validator';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 
 export class OrderItemDto {
   @ApiProperty({ description: 'Mã sản phẩm (masanpham)', example: 1 })
@@ -14,8 +24,8 @@ export class OrderItemDto {
 }
 
 /**
- * Khách hàng chỉ gửi danh sách sản phẩm + số lượng.
- * KHÔNG nhận makhachhang, dongia, tongtien từ client: server tự lấy từ JWT và CSDL.
+ * Receiver details and payment method may come from the client.
+ * Customer identity and all prices are resolved by the server.
  */
 export class CreateOrderDto {
   @ApiProperty({ type: [OrderItemDto] })
@@ -29,4 +39,22 @@ export class CreateOrderDto {
   @IsOptional()
   @IsIn(['COD', 'CHUYEN_KHOAN'], { message: 'Phương thức thanh toán chỉ nhận COD hoặc CHUYEN_KHOAN' })
   phuongthucthanhtoan?: string;
+
+  @ApiPropertyOptional({ description: 'Họ tên người nhận hàng' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  hotennguoinhan?: string;
+
+  @ApiPropertyOptional({ description: 'Số điện thoại người nhận hàng' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  sdtnguoinhan?: string;
+
+  @ApiPropertyOptional({ description: 'Địa chỉ giao hàng' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  diachigiaohang?: string;
 }

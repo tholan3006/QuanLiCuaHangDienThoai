@@ -164,8 +164,9 @@ export default function StaffOrdersPage() {
     if (!searchKeyword.trim()) return true;
     const kw = searchKeyword.toLowerCase();
     const matchId = String(o.madonhang).includes(kw);
-    const matchName = o.KHACH_HANG?.hoten?.toLowerCase().includes(kw);
-    const matchPhone = o.KHACH_HANG?.sdt?.includes(kw);
+    const matchName =
+      o.hotennguoinhan?.toLowerCase().includes(kw) || o.KHACH_HANG?.hoten?.toLowerCase().includes(kw);
+    const matchPhone = o.sdtnguoinhan?.includes(kw) || o.KHACH_HANG?.sdt?.includes(kw);
     return matchId || matchName || matchPhone;
   });
 
@@ -387,11 +388,11 @@ export default function StaffOrdersPage() {
                     {/* Khách Hàng */}
                     <td className="px-4 py-3.5 align-middle whitespace-nowrap">
                       <div className="font-bold text-gray-900">
-                        {order.KHACH_HANG?.hoten || 'Khách vãng lai'}
+                        {order.hotennguoinhan || order.KHACH_HANG?.hoten || 'Khách vãng lai'}
                       </div>
                       <div className="text-[11px] text-gray-500 flex items-center gap-1 mt-0.5">
                         <Phone className="h-3 w-3 text-gray-400 shrink-0" />
-                        <span>{order.KHACH_HANG?.sdt || 'Chưa có SĐT'}</span>
+                        <span>{order.sdtnguoinhan || order.KHACH_HANG?.sdt || 'Chưa có SĐT'}</span>
                       </div>
                     </td>
 
@@ -528,15 +529,15 @@ export default function StaffOrdersPage() {
             <div className="mt-4 rounded-2xl bg-gray-50 p-4 space-y-1.5 text-xs">
               <div className="font-bold text-gray-800 flex items-center gap-1.5">
                 <User className="h-3.5 w-3.5 text-blue-600" />
-                <span>Người nhận: {selectedOrder.KHACH_HANG?.hoten}</span>
+                <span>Người nhận: {selectedOrder.hotennguoinhan || selectedOrder.KHACH_HANG?.hoten}</span>
               </div>
               <div className="text-gray-600 flex items-center gap-1.5">
                 <Phone className="h-3.5 w-3.5 text-gray-400" />
-                <span>Số điện thoại: {selectedOrder.KHACH_HANG?.sdt}</span>
+                <span>Số điện thoại: {selectedOrder.sdtnguoinhan || selectedOrder.KHACH_HANG?.sdt}</span>
               </div>
               <div className="text-gray-600 flex items-center gap-1.5">
                 <MapPin className="h-3.5 w-3.5 text-gray-400" />
-                <span>Địa chỉ giao hàng: {selectedOrder.KHACH_HANG?.diachi}</span>
+                <span>Địa chỉ giao hàng: {selectedOrder.diachigiaohang || selectedOrder.KHACH_HANG?.diachi}</span>
               </div>
               {selectedOrder.ghichu && (
                 <div className="text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-200 mt-2 font-medium">

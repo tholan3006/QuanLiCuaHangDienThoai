@@ -1,0 +1,4 @@
+ALTER TABLE "DON_HANG"
+    ADD COLUMN IF NOT EXISTS "hotennguoinhan" VARCHAR(150),
+    ADD COLUMN IF NOT EXISTS "sdtnguoinhan" VARCHAR(20),
+    ADD COLUMN IF NOT EXISTS "diachigiaohang" TEXT;

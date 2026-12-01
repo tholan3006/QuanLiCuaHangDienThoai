@@ -201,6 +201,9 @@ CREATE TABLE "DON_HANG" (
     "tongtien" DECIMAL(15,2) NOT NULL,
     "phuongthucthanhtoan" VARCHAR(50) NOT NULL DEFAULT 'COD',
     "trangthai" VARCHAR(30) NOT NULL DEFAULT 'CHO_XAC_NHAN',
+    "hotennguoinhan" VARCHAR(150),
+    "sdtnguoinhan" VARCHAR(20),
+    "diachigiaohang" TEXT,
 
     CONSTRAINT "DON_HANG_pkey" PRIMARY KEY ("madonhang"),
     CONSTRAINT "chk_don_hang_tongtien_non_negative" CHECK ("tongtien" >= 0),

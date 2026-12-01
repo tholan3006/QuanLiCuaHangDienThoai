@@ -37,6 +37,9 @@ export interface OrderItem {
   tongtien: number;
   phuongthucthanhtoan: 'COD' | 'CHUYEN_KHOAN';
   trangthai: 'CHO_XAC_NHAN' | 'DA_XAC_NHAN' | 'DANG_GIAO' | 'HOAN_THANH' | 'DA_HUY';
+  hotennguoinhan?: string | null;
+  sdtnguoinhan?: string | null;
+  diachigiaohang?: string | null;
   KHACH_HANG?: {
     makhachhang: number;
     hoten: string;
@@ -52,6 +55,10 @@ export interface OrderItem {
   // Dành cho thông tin hiển thị tại client
   ghichu?: string | null;
 }
+
+type CreateOrderApiResponse =
+  | OrderItem
+  | { success: boolean; message?: string; data: OrderItem };
 
 const STORAGE_ORDERS_KEY = 'iphone_demo_orders_v2';
 export const ORDERS_SYNC_EVENT = 'istore_orders_updated';
@@ -247,7 +254,7 @@ export const ordersApi = {
     }
 
     try {
-      const res = await apiRequest<{ success: boolean; message: string; data: OrderItem }>(
+      const response = await apiRequest<CreateOrderApiResponse>(
         '/orders',
         {
           method: 'POST',
@@ -257,11 +264,33 @@ export const ordersApi = {
               soluong: Number(i.soluong),
             })),
             phuongthucthanhtoan: payload.phuongthucthanhtoan || 'COD',
+            hotennguoinhan: payload.hotennguoinhan?.trim(),
+            sdtnguoinhan: payload.sdtnguoinhan?.trim(),
+            diachigiaohang: payload.diachigiaohang?.trim(),
           }),
         },
       );
+      if (!response || typeof response !== 'object') {
+        throw new ApiError('Phản hồi tạo đơn hàng không hợp lệ.', 502);
+      }
+
+      if ('success' in response && !response.success) {
+        throw new ApiError(response.message || 'Không thể tạo đơn hàng.', 500);
+      }
+
+      const order = 'data' in response ? response.data : response;
+      if (!order || typeof order.madonhang !== 'number') {
+        throw new ApiError('Phản hồi tạo đơn hàng không hợp lệ.', 502);
+      }
+
       emitOrdersChanged();
-      return res;
+      return {
+        success: true,
+        message:
+          ('message' in response && response.message) ||
+          'Đặt hàng thành công! Đơn hàng của bạn đang ở trạng thái Chờ xác nhận.',
+        data: order,
+      };
     } catch (err) {
       if (err instanceof ApiError) throw err;
 
@@ -315,12 +344,15 @@ export const ordersApi = {
         tongtien,
         phuongthucthanhtoan: payload.phuongthucthanhtoan || 'COD',
         trangthai: 'CHO_XAC_NHAN',
+        hotennguoinhan: payload.hotennguoinhan?.trim() || customer.hoten,
+        sdtnguoinhan: payload.sdtnguoinhan?.trim() || customer.sdt || null,
+        diachigiaohang: payload.diachigiaohang?.trim() || customer.diachi || null,
         ghichu: payload.ghichu || null,
         KHACH_HANG: {
           makhachhang: customerId,
-          hoten: payload.hotennguoinhan || customer.hoten,
-          sdt: payload.sdtnguoinhan || customer.sdt,
-          diachi: payload.diachigiaohang || customer.diachi,
+          hoten: customer.hoten,
+          sdt: customer.sdt,
+          diachi: customer.diachi,
         },
         CHI_TIET_DON_HANG: details,
       };
@@ -438,7 +470,9 @@ export const ordersApi = {
         method: 'PATCH',
         body: JSON.stringify({ carrier }),
       });
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+
       const all = getLocalOrders();
       const idx = all.findIndex((o) => o.madonhang === Number(id));
       if (idx === -1) throw new Error(`Không tìm thấy đơn hàng #${id}`);
@@ -465,7 +499,9 @@ export const ordersApi = {
   async confirmReceipt(id: number): Promise<{ success: boolean; message: string; invoice?: any }> {
     try {
       return await apiRequest(`/orders/${id}/complete`, { method: 'PATCH' });
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+
       const all = getLocalOrders();
       const idx = all.findIndex((o) => o.madonhang === Number(id));
       if (idx === -1) throw new Error(`Không tìm thấy đơn hàng #${id}`);

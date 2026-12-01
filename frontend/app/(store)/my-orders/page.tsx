@@ -193,6 +193,27 @@ export default function MyOrdersPage() {
     }
   };
 
+  const handleCancelOrder = async (orderId: number) => {
+    if (!confirm(lang === 'VI' ? `Bạn có chắc muốn hủy đơn hàng #${orderId}?` : `Are you sure you want to cancel order #${orderId}?`)) {
+      return;
+    }
+
+    setConfirmingId(orderId);
+    try {
+      const res = await ordersApi.cancel(orderId);
+      addToast(
+        res.message || (lang === 'VI' ? `Đã hủy đơn hàng #${orderId}.` : `Order #${orderId} has been cancelled.`),
+        true,
+      );
+      await fetchMyOrders();
+      setActiveTab('DA_HUY');
+    } catch (err: any) {
+      addToast(err?.message || (lang === 'VI' ? 'Lỗi hủy đơn hàng' : 'Error cancelling order'), false);
+    } finally {
+      setConfirmingId(null);
+    }
+  };
+
   if (!mounted) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-16 text-center text-xs text-slate-500 dark:text-slate-400">
@@ -444,12 +465,12 @@ export default function MyOrdersPage() {
                     <div>
                       <span>{lang === 'VI' ? 'Người nhận:' : 'Recipient:'} </span>
                       <strong className="text-slate-900 dark:text-slate-100">
-                        {order.KHACH_HANG?.hoten} - {order.KHACH_HANG?.sdt}
+                        {order.hotennguoinhan || order.KHACH_HANG?.hoten} - {order.sdtnguoinhan || order.KHACH_HANG?.sdt}
                       </strong>
                     </div>
-                    {order.KHACH_HANG?.diachi && (
+                    {(order.diachigiaohang || order.KHACH_HANG?.diachi) && (
                       <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {lang === 'VI' ? 'Giao đến:' : 'Address:'} {order.KHACH_HANG.diachi}
+                        {lang === 'VI' ? 'Giao đến:' : 'Address:'} {order.diachigiaohang || order.KHACH_HANG?.diachi}
                       </div>
                     )}
                     {order.ghichu && (
@@ -494,6 +515,22 @@ export default function MyOrdersPage() {
                           <span>{isOperating ? (lang === 'VI' ? 'Đang xác nhận...' : 'Processing...') : (lang === 'VI' ? 'Xác nhận đã nhận hàng' : 'Confirm Receipt')}</span>
                         </button>
                       </div>
+                    )}
+
+                    {order.trangthai === 'CHO_XAC_NHAN' && (
+                      <button
+                        type="button"
+                        onClick={() => handleCancelOrder(order.madonhang)}
+                        disabled={isOperating}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/70 transition-all disabled:opacity-50"
+                      >
+                        <XCircle className="h-4 w-4" />
+                        <span>
+                          {isOperating
+                            ? (lang === 'VI' ? 'Đang xử lý...' : 'Processing...')
+                            : (lang === 'VI' ? 'Hủy đơn hàng' : 'Cancel order')}
+                        </span>
+                      </button>
                     )}
 
                     {order.trangthai === 'HOAN_THANH' && (
