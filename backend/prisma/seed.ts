@@ -658,6 +658,28 @@ async function main() {
     },
   });
 
+  const sequenceColumns = [
+    ['VAI_TRO', 'mavaitro'],
+    ['TAI_KHOAN', 'mataikhoan'],
+    ['NHAN_VIEN', 'manhanvien'],
+    ['KHACH_HANG', 'makhachhang'],
+    ['DANH_MUC', 'madanhmuc'],
+    ['SAN_PHAM', 'masanpham'],
+    ['TON_KHO', 'matonkho'],
+    ['GIO_HANG', 'magiohang'],
+    ['CHI_TIET_GIO_HANG', 'machitietgio'],
+    ['DON_HANG', 'madonhang'],
+    ['CHI_TIET_DON_HANG', 'machitiet'],
+    ['HOA_DON', 'mahoadon'],
+    ['BAO_CAO_DOANH_THU', 'mabaocao'],
+  ] as const;
+
+  for (const [table, column] of sequenceColumns) {
+    await prisma.$queryRawUnsafe(
+      `SELECT setval(pg_get_serial_sequence('"${table}"', '${column}'), COALESCE((SELECT MAX("${column}") FROM "${table}"), 1), EXISTS (SELECT 1 FROM "${table}"))`,
+    );
+  }
+
   console.log('--- [TV5] Hoàn tất khởi tạo dữ liệu mẫu thành công cho 13 bảng! ---');
 }
 
