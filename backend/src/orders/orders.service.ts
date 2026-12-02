@@ -65,7 +65,7 @@ export class OrdersService {
   ) {
     const row = await tx.tON_KHO.findFirst({
       where: { masanpham },
-      orderBy: { matonkho: 'asc' },
+      orderBy: [{ ngaycapnhat: 'desc' }, { matonkho: 'desc' }],
     });
     if (!row) {
       throw new BadRequestException(`Sản phẩm "${tensanpham}" chưa có dữ liệu tồn kho`);

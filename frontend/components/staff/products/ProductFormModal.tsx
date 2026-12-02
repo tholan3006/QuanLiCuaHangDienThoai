@@ -251,7 +251,7 @@ export default function ProductFormModal({
               </label>
               <input
                 type="number"
-                min={1}
+                min={1000}
                 step="1000"
                 value={giaban}
                 onChange={(e) => setGiaban(e.target.value)}

@@ -425,7 +425,9 @@ export const ordersApi = {
   async approveOrder(id: number, staffName = 'Trần Minh Tuấn'): Promise<{ success: boolean; message: string }> {
     try {
       return await apiRequest(`/orders/${id}/approve`, { method: 'PATCH' });
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+
       const all = getLocalOrders();
       const idx = all.findIndex((o) => o.madonhang === Number(id));
       if (idx === -1) throw new Error(`Không tìm thấy đơn hàng #${id}`);
